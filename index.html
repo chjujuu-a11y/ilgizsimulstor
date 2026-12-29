@@ -98,11 +98,11 @@
   .bubble{position:relative; background:#fff; border:2px solid var(--ink); border-radius:14px; padding:8px 10px; font-size:14.5px; font-weight:600; min-height:44px; flex:1; line-height:1.3}
   .bubble::before{content:""; position:absolute; left:-11px; top:16px; border:6px solid transparent; border-right-color:var(--ink)}
   .sname{font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.5px}
-  .patience{display:flex; gap:4px; margin-top:8px; align-items:center}
-  .pt{width:20px; height:10px; border:1.5px solid var(--ink); border-radius:4px; background:var(--green)}
-  .pt.off{background:#e6d5b1}
-  .pt.warn{background:var(--red)}
-  .plabel{font-size:10.5px; color:var(--muted); font-weight:800; margin-left:4px; text-transform:uppercase}
+  .moodrow{display:flex; gap:8px; margin-top:8px; align-items:center}
+  .moodwrap{flex:1; height:12px; border:2px solid var(--ink); border-radius:8px; background:#e6d5b1; overflow:hidden}
+  #moodbar{height:100%; width:0; background:var(--gold); transition:width .2s}
+  .moodtext{font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; flex:none; min-width:110px; text-align:right}
+  .seller.rage .sface{background:#f3c2ba}
   .sweat{position:absolute; font-size:22px; top:-6px; right:2px; display:none}
   .seller.twitching .sweat{display:block; animation:drip 1s infinite}
   @keyframes drip{0%{transform:translateY(0); opacity:1}100%{transform:translateY(10px); opacity:.3}}
@@ -208,10 +208,9 @@
     <h1 class="title">ТОРГ УМЕСТЕН</h1>
     <div class="subtitle">базарный симулятор Ильгиза · 5 продавцов, 0 пощады</div>
     <div class="rules">
-      Жми <b>ДОРОГО!</b> и сбивай цену. Продавец терпит, но у каждого — свой предел.<br>
-      Как только он начнёт <b>дёргаться</b> 💧 — это последний момент: жми <span class="g">БЕРУ!</span><br>
-      Или дожимай ещё… если готов, что он развернётся и уйдёт: <b>«Юк!»</b> — и товар твой мимо.<br>
-      ⏳ 25 секунд на каждый товар · 5 товаров за партию
+      Жми <b>ДОРОГО!</b> и сбивай цену. Шкала раздражения — <b>примерная</b>: настоящее терпение знает только продавец, и у каждого своё.<br>
+      Следи за лицом: дёрнулся <b>💧</b> — остался ещё <b>один безопасный удар</b>, дальше — рулетка: либо жирная скидка, либо он развернётся — <b>«Юк!»</b> — и товар мимо.<br>
+      <span class="g">БЕРУ!</span> фиксирует цену в любой момент. ⏳ 25 секунд на товар · 5 товаров за партию
     </div>
     <button class="bigbtn" id="startBtn">НА БАЗАР! 🐴</button>
     <div class="best" id="bestLine" hidden></div>
@@ -243,7 +242,10 @@
           <div id="sellerLine"></div>
         </div>
       </div>
-      <div class="patience" id="patience"></div>
+      <div class="moodrow">
+        <div class="moodwrap"><div id="moodbar"></div></div>
+        <div class="moodtext" id="moodText">😌 спокоен</div>
+      </div>
       <span id="stamp">ЮК!</span>
     </div>
 
@@ -351,7 +353,7 @@ const ITEMS = [
   {
     icon:'🐴', name:'Конь ахалтекинский', sub:'«стан безупречный, паспорт имеется»',
     seller:{ name:'Ринат-джигит', face:'🧔' },
-    start:150000, floor:95000, patience:6, rMin:.10, rMax:.26,
+    start:150000, floor:95000, fuse:[5,7], rMin:.10, rMax:.26,
     pitch:'Джыгыт, смотри! Конь породистый, быстрее ветра!',
     taunts:[
       'Дорого?? Да это же АРАБСКИЙ ДОН!',
@@ -367,7 +369,7 @@ const ITEMS = [
   {
     icon:'🖱️', name:'Logitech MX 310', sub:'винтаж 2003 года · «снят с производства»',
     seller:{ name:'Айрат-дилер', face:'🤓' },
-    start:25000, floor:8000, patience:4, rMin:.16, rMax:.34,
+    start:25000, floor:8000, fuse:[3,4], rMin:.16, rMax:.34,
     pitch:'Винтаж! Эта мышка ещё Counter-Strike 1.6 выигрывала!',
     taunts:[
       'MX 310 — ЛЕГЕНДА, ты чего?!',
@@ -383,7 +385,7 @@ const ITEMS = [
   {
     icon:'🧪', name:'Blessed Spiritshots B-grade', sub:'стак 100 шт · «варил лично, в КВД проверено»',
     seller:{ name:'Гном из Адена', face:'🧙' },
-    start:8000, floor:4200, patience:5, rMin:.03, rMax:.52,
+    start:8000, floor:4200, fuse:[4,6], rMin:.03, rMax:.52,
     pitch:'Барахолка Адена! Blessed! Только сегодня!',
     taunts:[
       'Вчера чел за такой стак ДУШУ продал!',
@@ -399,7 +401,7 @@ const ITEMS = [
   {
     icon:'🍲', name:'Казан чугунный, 22 литра', sub:'«внуки на нём до старости кормить будут»',
     seller:{ name:'Гатаулла', face:'👨\u200D🍳' },
-    start:4500, floor:2600, patience:5, rMin:.12, rMax:.24,
+    start:4500, floor:2600, fuse:[4,6], rMin:.12, rMax:.24,
     pitch:'Чугун же! Настоящий! Пилав в нём — золото!',
     taunts:[
       'Дорого?! Этот казан переживает и тебя, и меня!',
@@ -415,7 +417,7 @@ const ITEMS = [
   {
     icon:'🧢', name:'Тюбетейка ручной работы', sub:'вышивка, один такой размер — как раз на тебя',
     seller:{ name:'Флюра апай', face:'👵' },
-    start:1200, floor:950, patience:7, rMin:.14, rMax:.3,
+    start:1200, floor:950, fuse:[6,8], rMin:.14, rMax:.3,
     pitch:'Внучок, да тебе идёт! Примерь, примерь!',
     taunts:[
       'Внучок, это же ручная работа…',
@@ -436,6 +438,9 @@ const money = v => nf.format(Math.round(v)) + ' ₽';
 /* ============ Состояние ============ */
 const $ = id => document.getElementById(id);
 let order = [], idx = 0, price = 0, floor = 0, patienceLeft = 0, danger = 0;
+let fuseTotal = 0, moodFill = 0;
+// «настроение базара дня» — роллится раз в партию, чтобы нельзя было выучить продавцов
+let moodOfDay = 0, bargainMood = 1;
 let twitching = false, phase = 'idle', timerId = null, timeLeft = 0;
 let results = [], totalSavings = 0;
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -457,6 +462,10 @@ $('startBtn').addEventListener('click', startGame);
 function startGame(){
   order = shuffle(ITEMS);
   results = []; totalSavings = 0; idx = 0;
+  // настроение дня: сегодня все продавцы чуть злее или добрее обычного,
+  // и скидки капают чуть иначе — из партии в партию цифры не повторяются
+  moodOfDay = Math.floor(Math.random() * 5) - 2;   // -2..+2 к терпению всех
+  bargainMood = 0.85 + Math.random() * 0.3;        // 0.85..1.15 к скидкам
   show('scr-game');
   showRound();
 }
@@ -465,38 +474,46 @@ function startGame(){
 function showRound(){
   const it = order[idx];
   price = it.start; floor = it.floor;
-  patienceLeft = it.patience; danger = 0; twitching = false; phase = 'idle';
+  // скрытое терпение: случайное в диапазоне продавца со сдвигом «настроения дня»
+  fuseTotal = it.fuse[0] + Math.floor(Math.random() * (it.fuse[1] - it.fuse[0] + 1)) + moodOfDay;
+  fuseTotal = Math.max(2, Math.min(9, fuseTotal));
+  patienceLeft = fuseTotal; moodFill = 0; danger = 0; twitching = false; phase = 'idle';
   $('itemIcon').textContent = it.icon;
   $('itemName').textContent = it.name;
   $('itemSub').textContent = it.sub;
   $('sellerName').textContent = it.seller.name;
   $('sellerFace').textContent = it.seller.face;
   $('sellerLine').textContent = it.pitch;
-  $('sellerBox').classList.remove('twitching');
+  $('sellerBox').classList.remove('twitching','rage');
   $('price').textContent = money(price);
   $('price').classList.remove('flash');
   $('wasprice').textContent = '';
   $('dealPrice').textContent = money(price);
   $('playerStatus').textContent = 'главный по торгу';
   $('playerAvatar').classList.remove('jump','sad');
-  renderPatience();
+  renderMood();
   renderProgress();
   startTimer();
   updButtons();
 }
 
-function renderPatience(){
-  const it = order[idx];
-  const box = $('patience'); box.innerHTML = '';
-  for (let i = 0; i < it.patience; i++){
-    const s = document.createElement('span');
-    s.className = 'pt' + (i < patienceLeft ? '' : ' off') + (twitching && i === 0 && patienceLeft === 1 ? ' warn' : '');
-    box.appendChild(s);
+function renderMood(){
+  const bar = $('moodbar'), txt = $('moodText');
+  bar.style.width = Math.min(100, moodFill) + '%';
+  if (patienceLeft === 0){
+    txt.textContent = '🤬 на взводе';
+    bar.style.background = 'var(--red)';
+    $('sellerBox').classList.add('rage');
+  } else if (patienceLeft === 1){
+    txt.textContent = '💧 последний нерв';
+    bar.style.background = 'var(--red)';
+  } else if (moodFill > 45){
+    txt.textContent = '😤 раздражён';
+    bar.style.background = 'var(--gold)';
+  } else {
+    txt.textContent = '😌 спокоен';
+    bar.style.background = 'var(--gold)';
   }
-  const l = document.createElement('span');
-  l.className = 'plabel';
-  l.textContent = 'терпение';
-  box.appendChild(l);
 }
 
 function renderProgress(){
@@ -553,14 +570,18 @@ function onHaggle(){
   if (patienceLeft > 0){
     patienceLeft--;
     const gap = price - floor;
-    const r = it.rMin + Math.random() * (it.rMax - it.rMin);
+    const r = Math.min(.65, (it.rMin + Math.random() * (it.rMax - it.rMin)) * bargainMood);
     price = Math.max(floor, price - gap * r);
+    // шкала — примерная: растёт скачками, точное терпение не видно
+    moodFill = Math.min(100, moodFill + 15 + Math.random() * 11);
     if (patienceLeft === 1){
       twitching = true;
       $('sellerBox').classList.add('twitching');
+      moodFill = 88;
       setLine(it.twitch);
     } else if (patienceLeft === 0){
-      setLine(pick(it.twitch) === it.twitch ? 'Так! Ещё раз дави — и разойдемся!' : 'Так! Ещё раз дави — и разойдемся!');
+      moodFill = 100;
+      setLine('Так! Ещё раз дави — и разойдёмся!');
     } else {
       setLine(pick(it.taunts));
     }
@@ -582,7 +603,7 @@ function onHaggle(){
   p.textContent = money(price);
   $('wasprice').textContent = 'было ' + money(it.start);
   $('dealPrice').textContent = money(price);
-  renderPatience();
+  renderMood();
   phase = 'idle';
   updButtons();
 }
