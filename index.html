@@ -98,11 +98,9 @@
   .bubble{position:relative; background:#fff; border:2px solid var(--ink); border-radius:14px; padding:8px 10px; font-size:14.5px; font-weight:600; min-height:44px; flex:1; line-height:1.3}
   .bubble::before{content:""; position:absolute; left:-11px; top:16px; border:6px solid transparent; border-right-color:var(--ink)}
   .sname{font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.5px}
-  .moodrow{display:flex; gap:8px; margin-top:8px; align-items:center}
-  .moodwrap{flex:1; height:12px; border:2px solid var(--ink); border-radius:8px; background:#e6d5b1; overflow:hidden}
-  #moodbar{height:100%; width:0; background:var(--gold); transition:width .2s}
-  .moodtext{font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; flex:none; min-width:110px; text-align:right}
-  .seller.rage .sface{background:#f3c2ba}
+  .seller.rage .sface{background:#f3c2ba; animation-duration:.22s}
+  .ragebadge{position:absolute; font-size:20px; top:-12px; right:-4px; display:none}
+  .seller.rage .ragebadge{display:block}
   .sweat{position:absolute; font-size:22px; top:-6px; right:2px; display:none}
   .seller.twitching .sweat{display:block; animation:drip 1s infinite}
   @keyframes drip{0%{transform:translateY(0); opacity:1}100%{transform:translateY(10px); opacity:.3}}
@@ -208,8 +206,8 @@
     <h1 class="title">ТОРГ УМЕСТЕН</h1>
     <div class="subtitle">базарный симулятор Ильгиза · 5 продавцов, 0 пощады</div>
     <div class="rules">
-      Жми <b>ДОРОГО!</b> и сбивай цену. Шкала раздражения — <b>примерная</b>: настоящее терпение знает только продавец, и у каждого своё.<br>
-      Следи за лицом: дёрнулся <b>💧</b> — остался ещё <b>один безопасный удар</b>, дальше — рулетка: либо жирная скидка, либо он развернётся — <b>«Юк!»</b> — и товар мимо.<br>
+      Жми <b>ДОРОГО!</b> и сбивай цену. Настоящее терпение продавца скрыто — следи за его <b>лицом</b>.<br>
+      Дёрнулся <b>💧</b> — остался ещё <b>один безопасный удар</b>. Покраснел и дёргается чаще <b>💢</b> — каждый следующий удар — рулетка: либо жирная скидка, либо <b>«Юк!»</b> — и товар мимо.<br>
       <span class="g">БЕРУ!</span> фиксирует цену в любой момент. ⏳ 25 секунд на товар · 5 товаров за партию
     </div>
     <button class="bigbtn" id="startBtn">НА БАЗАР! 🐴</button>
@@ -236,15 +234,12 @@
         <div class="seller" id="sellerBox" style="position:relative">
           <div class="sface" id="sellerFace">🧔</div>
           <div class="sweat">💧</div>
+          <div class="ragebadge">💢</div>
         </div>
         <div class="bubble">
           <div class="sname" id="sellerName"></div>
           <div id="sellerLine"></div>
         </div>
-      </div>
-      <div class="moodrow">
-        <div class="moodwrap"><div id="moodbar"></div></div>
-        <div class="moodtext" id="moodText">😌 спокоен</div>
       </div>
       <span id="stamp">ЮК!</span>
     </div>
@@ -438,7 +433,7 @@ const money = v => nf.format(Math.round(v)) + ' ₽';
 /* ============ Состояние ============ */
 const $ = id => document.getElementById(id);
 let order = [], idx = 0, price = 0, floor = 0, patienceLeft = 0, danger = 0;
-let fuseTotal = 0, moodFill = 0;
+let fuseTotal = 0;
 // «настроение базара дня» — роллится раз в партию, чтобы нельзя было выучить продавцов
 let moodOfDay = 0, bargainMood = 1;
 let twitching = false, phase = 'idle', timerId = null, timeLeft = 0;
@@ -477,7 +472,7 @@ function showRound(){
   // скрытое терпение: случайное в диапазоне продавца со сдвигом «настроения дня»
   fuseTotal = it.fuse[0] + Math.floor(Math.random() * (it.fuse[1] - it.fuse[0] + 1)) + moodOfDay;
   fuseTotal = Math.max(2, Math.min(9, fuseTotal));
-  patienceLeft = fuseTotal; moodFill = 0; danger = 0; twitching = false; phase = 'idle';
+  patienceLeft = fuseTotal; danger = 0; twitching = false; phase = 'idle';
   $('itemIcon').textContent = it.icon;
   $('itemName').textContent = it.name;
   $('itemSub').textContent = it.sub;
@@ -491,29 +486,18 @@ function showRound(){
   $('dealPrice').textContent = money(price);
   $('playerStatus').textContent = 'главный по торгу';
   $('playerAvatar').classList.remove('jump','sad');
-  renderMood();
+  updateFace();
   renderProgress();
   startTimer();
   updButtons();
 }
 
-function renderMood(){
-  const bar = $('moodbar'), txt = $('moodText');
-  bar.style.width = Math.min(100, moodFill) + '%';
-  if (patienceLeft === 0){
-    txt.textContent = '🤬 на взводе';
-    bar.style.background = 'var(--red)';
-    $('sellerBox').classList.add('rage');
-  } else if (patienceLeft === 1){
-    txt.textContent = '💧 последний нерв';
-    bar.style.background = 'var(--red)';
-  } else if (moodFill > 45){
-    txt.textContent = '😤 раздражён';
-    bar.style.background = 'var(--gold)';
-  } else {
-    txt.textContent = '😌 спокоен';
-    bar.style.background = 'var(--gold)';
-  }
+function updateFace(){
+  // всё состояние продавца — только на лице:
+  // twitching (дёргается, 💧) = остался один безопасный удар
+  // rage (красный, 💢, дёргается чаще) = рулетка, каждый удар может кончиться ЮК
+  $('sellerBox').classList.toggle('twitching', patienceLeft <= 1);
+  $('sellerBox').classList.toggle('rage', patienceLeft === 0);
 }
 
 function renderProgress(){
@@ -572,15 +556,10 @@ function onHaggle(){
     const gap = price - floor;
     const r = Math.min(.65, (it.rMin + Math.random() * (it.rMax - it.rMin)) * bargainMood);
     price = Math.max(floor, price - gap * r);
-    // шкала — примерная: растёт скачками, точное терпение не видно
-    moodFill = Math.min(100, moodFill + 15 + Math.random() * 11);
     if (patienceLeft === 1){
       twitching = true;
-      $('sellerBox').classList.add('twitching');
-      moodFill = 88;
       setLine(it.twitch);
     } else if (patienceLeft === 0){
-      moodFill = 100;
       setLine('Так! Ещё раз дави — и разойдёмся!');
     } else {
       setLine(pick(it.taunts));
@@ -603,7 +582,7 @@ function onHaggle(){
   p.textContent = money(price);
   $('wasprice').textContent = 'было ' + money(it.start);
   $('dealPrice').textContent = money(price);
-  renderMood();
+  updateFace();
   phase = 'idle';
   updButtons();
 }
