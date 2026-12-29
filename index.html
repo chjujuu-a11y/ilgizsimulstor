@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Торг уместен — симулятор Ильгиза</title>
+<style>
+  :root{
+    --bg:#f6e7c8; --card:#fffaf0; --ink:#2b1d12; --muted:#8a7355;
+    --red:#c0392b; --red-dark:#8e2a20; --green:#1e8e4f; --green-dark:#136236;
+    --gold:#c9a13f; --stamp:#b32821; --shadow:0 6px 0 rgba(43,29,18,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none}
+  html,body{margin:0; padding:0}
+  [hidden]{display:none !important}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    background-image:radial-gradient(rgba(43,29,18,.06) 1px, transparent 1.6px);
+    background-size:22px 22px;
+    touch-action:manipulation;
+  }
+  #app{max-width:480px; margin:0 auto; min-height:100dvh; display:flex; flex-direction:column; padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
+  section[hidden]{display:none}
+  .top{display:flex; justify-content:space-between; align-items:center; gap:8px}
+  .iconbtn{background:var(--card); border:2px solid var(--ink); border-radius:12px; font-size:18px; padding:4px 10px; box-shadow:var(--shadow); cursor:pointer}
+  .iconbtn:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(43,29,18,.18)}
+
+  /* ---------- АВАТАР с тюбетейкой ---------- */
+  .avatar{position:relative; border-radius:50%; overflow:visible; flex:none}
+  .avatar .ring{position:absolute; inset:-4px; border-radius:50%; background:conic-gradient(var(--gold),#8c2f39,var(--gold),#1e5c48,var(--gold)); z-index:0}
+  .avatar .circle{position:absolute; inset:0; border-radius:50%; overflow:hidden; background:#fff; border:3px solid var(--ink); z-index:1}
+  .avatar img{width:100%; height:100%; object-fit:cover; object-position:50% 12%; display:block}
+  .avatar .hat{
+    position:absolute; z-index:3; top:4%; left:50%;
+    width:50%; height:17%;
+    transform:translateX(-50%) rotate(-6deg);
+    background-color:#8c2f39;
+    background-image:
+      radial-gradient(#f4d06f 14%, transparent 16%),
+      radial-gradient(#f4d06f 14%, transparent 16%);
+    background-size:16px 16px;
+    background-position:0 0, 8px 8px;
+    border-radius:48% 52% 10% 10% / 95% 95% 22% 22%;
+    border:3px solid var(--ink);
+    box-shadow:0 3px 0 rgba(43,29,18,.25);
+  }
+  .avatar .hat::after{
+    content:""; position:absolute; left:-3px; right:-3px; bottom:-6px; height:32%;
+    background:var(--gold); border:3px solid var(--ink); border-radius:8px;
+  }
+
+  /* ---------- ЭКРАН ИНТРО ---------- */
+  #scr-intro{display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; flex:1; justify-content:center}
+  .title{
+    font-size:44px; font-weight:900; letter-spacing:.5px; line-height:1;
+    text-shadow:3px 3px 0 rgba(201,161,63,.55);
+    margin:6px 0 0;
+  }
+  .subtitle{font-size:15px; color:var(--muted); font-weight:600; margin-top:2px}
+  #introAvatar{width:190px; height:190px; margin-top:16px}
+  .rules{background:var(--card); border:2px solid var(--ink); border-radius:16px; box-shadow:var(--shadow); padding:12px 14px; font-size:14px; line-height:1.45; max-width:400px}
+  .rules b{color:var(--red-dark)}
+  .rules .g{color:var(--green-dark); font-weight:700}
+  .bigbtn{
+    font-size:24px; font-weight:900; letter-spacing:1px;
+    background:var(--green); color:#fff; border:3px solid var(--ink);
+    border-radius:16px; padding:14px 34px; box-shadow:var(--shadow); cursor:pointer;
+  }
+  .bigbtn:active{transform:translateY(4px); box-shadow:0 2px 0 rgba(43,29,18,.18)}
+  .best{font-size:13px; color:var(--muted); font-weight:600}
+
+  /* ---------- ЭКРАН ТОРГА ---------- */
+  #scr-game{display:flex; flex-direction:column; gap:10px; flex:1}
+  .progress{display:flex; align-items:center; gap:6px; justify-content:center}
+  .dot{width:26px; height:26px; border-radius:50%; border:2px solid var(--ink); background:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:900}
+  .dot.cur{background:var(--gold); animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.15)}}
+  .timerwrap{height:14px; background:#e6d5b1; border:2px solid var(--ink); border-radius:8px; overflow:hidden}
+  #timerbar{height:100%; background:var(--gold); width:100%; transition:width .12s linear}
+  #timerbar.low{background:var(--red)}
+
+  .shop{background:var(--card); border:3px solid var(--ink); border-radius:18px; box-shadow:var(--shadow); padding:12px 14px; position:relative}
+  .itemrow{display:flex; align-items:center; gap:12px}
+  .itemicon{font-size:44px; flex:none; filter:drop-shadow(2px 3px 0 rgba(43,29,18,.2))}
+  .itemname{font-size:18px; font-weight:900; line-height:1.15}
+  .itemsub{font-size:12.5px; color:var(--muted); font-weight:600}
+
+  .sellerrow{display:flex; gap:10px; align-items:flex-start; margin-top:10px}
+  .sface{font-size:40px; flex:none; background:#f0e2c0; border:2px solid var(--ink); border-radius:50%; width:64px; height:64px; display:flex; align-items:center; justify-content:center; overflow:hidden}
+  .seller.twitching .sface{animation:twitch .4s infinite}
+  @keyframes twitch{
+    0%,100%{transform:translate(0,0) rotate(0)}
+    25%{transform:translate(-2px,1px) rotate(-3deg)}
+    55%{transform:translate(2px,-1px) rotate(3deg)}
+    80%{transform:translate(-1px,0) rotate(-1deg)}
+  }
+  .bubble{position:relative; background:#fff; border:2px solid var(--ink); border-radius:14px; padding:8px 10px; font-size:14.5px; font-weight:600; min-height:44px; flex:1; line-height:1.3}
+  .bubble::before{content:""; position:absolute; left:-11px; top:16px; border:6px solid transparent; border-right-color:var(--ink)}
+  .sname{font-size:11px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:.5px}
+  .patience{display:flex; gap:4px; margin-top:8px; align-items:center}
+  .pt{width:20px; height:10px; border:1.5px solid var(--ink); border-radius:4px; background:var(--green)}
+  .pt.off{background:#e6d5b1}
+  .pt.warn{background:var(--red)}
+  .plabel{font-size:10.5px; color:var(--muted); font-weight:800; margin-left:4px; text-transform:uppercase}
+  .sweat{position:absolute; font-size:22px; top:-6px; right:2px; display:none}
+  .seller.twitching .sweat{display:block; animation:drip 1s infinite}
+  @keyframes drip{0%{transform:translateY(0); opacity:1}100%{transform:translateY(10px); opacity:.3}}
+
+  .pricebox{display:flex; align-items:baseline; justify-content:center; gap:10px; margin:2px 0}
+  #price{font-size:44px; font-weight:900; color:var(--green-dark)}
+  #price.flash{animation:pricepop .25s}
+  @keyframes pricepop{50%{transform:scale(1.12); color:var(--red)}}
+  #wasprice{font-size:16px; color:var(--muted); text-decoration:line-through; font-weight:700}
+
+  .playerrow{display:flex; align-items:center; gap:10px; justify-content:center; margin-top:2px}
+  #playerAvatar{width:56px; height:56px}
+  .playername{font-size:14px; font-weight:900}
+  .playerstatus{font-size:12px; color:var(--muted); font-weight:700}
+  #playerAvatar.jump img{animation:happy .6s}
+  #playerAvatar.sad img{animation:sadslide .7s}
+  @keyframes happy{30%{transform:scale(1.18) rotate(-4deg)}60%{transform:scale(1.1) rotate(3deg)}}
+  @keyframes sadslide{20%{transform:rotate(-8deg) translateY(3px)}50%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
+
+  .btns{display:flex; gap:12px; margin-top:auto; padding-top:8px}
+  .act{
+    flex:1; border:3px solid var(--ink); border-radius:16px; padding:16px 6px;
+    font-size:22px; font-weight:900; letter-spacing:.5px; cursor:pointer;
+    box-shadow:var(--shadow); color:#fff; min-height:74px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  }
+  .act:active{transform:translateY(4px); box-shadow:0 2px 0 rgba(43,29,18,.18)}
+  .act small{font-size:12px; font-weight:700; opacity:.9}
+  #btnHaggle{background:var(--red)}
+  #btnDeal{background:var(--green)}
+  .act.dis{opacity:.45; pointer-events:none}
+
+  /* штамп ЮК / СДЕЛКА */
+  #stamp{
+    position:absolute; left:50%; top:46%; z-index:20;
+    transform:translate(-50%,-50%) rotate(-12deg) scale(3);
+    font-size:52px; font-weight:900; letter-spacing:2px; color:var(--stamp);
+    border:6px solid var(--stamp); border-radius:12px; padding:6px 18px;
+    background:rgba(255,250,240,.92); display:none; pointer-events:none;
+    text-shadow:2px 2px 0 rgba(0,0,0,.08);
+  }
+  #stamp.ok{color:var(--green-dark); border-color:var(--green-dark)}
+  #stamp.show{display:block; animation:stampin .3s ease-out forwards}
+  @keyframes stampin{to{transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+  .shake{animation:shake .5s}
+  @keyframes shake{
+    10%,50%,90%{transform:translateX(-7px)}
+    30%,70%{transform:translateX(7px)}
+  }
+
+  /* ---------- ЭКРАН ИТОГОВ ---------- */
+  #scr-end{display:flex; flex-direction:column; gap:12px; align-items:center; text-align:center; flex:1}
+  .rank{font-size:26px; font-weight:900; line-height:1.2; margin-top:4px}
+  .rankline{font-size:14px; color:var(--muted); font-weight:700}
+  #endAvatar{width:150px; height:150px}
+  .medal{position:absolute; z-index:4; bottom:-10px; right:-12px; font-size:44px; transform:rotate(12deg); filter:drop-shadow(2px 2px 0 rgba(43,29,18,.3))}
+  .receipt{background:#fff; border:3px solid var(--ink); border-radius:16px; box-shadow:var(--shadow); width:100%; padding:10px 12px; font-size:13.5px; text-align:left}
+  .receipt h3{margin:0 0 6px; text-align:center; font-size:15px; letter-spacing:1px; border-bottom:2px dashed var(--muted); padding-bottom:6px}
+  .rrow{display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px dashed #e3d5b5}
+  .rrow:last-of-type{border-bottom:none}
+  .rrow .ri{font-size:22px; flex:none}
+  .rrow .rn{flex:1; font-weight:700; line-height:1.2}
+  .rrow .rn small{display:block; color:var(--muted); font-weight:600}
+  .rrow .rp{font-weight:900; text-align:right; flex:none}
+  .rrow .rp .d{color:var(--green-dark); font-size:11.5px; display:block}
+  .rrow .rp .lost{color:var(--stamp); font-size:11.5px; display:block}
+  .totals{display:flex; justify-content:space-between; font-size:14px; font-weight:800; margin-top:8px; border-top:2px dashed var(--muted); padding-top:8px}
+  .savings{
+    font-size:30px; font-weight:900; color:var(--green-dark);
+    background:var(--card); border:3px solid var(--ink); border-radius:16px; box-shadow:var(--shadow);
+    padding:10px 22px;
+  }
+  .record{font-size:13px; color:var(--muted); font-weight:700}
+  .endbtns{display:flex; gap:12px; width:100%}
+  .endbtns .bigbtn{flex:1; font-size:18px; padding:14px 10px}
+  .bigbtn.secondary{background:var(--gold); color:var(--ink)}
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:var(--ink); color:#fff; padding:10px 18px; border-radius:12px;
+    font-size:14px; font-weight:700; display:none; z-index:99;
+  }
+  .toast.show{display:block; animation:toastin .25s}
+  @keyframes toastin{from{opacity:0; transform:translate(-50%,10px)}}
+  @media (max-height:720px){
+    .title{font-size:36px} #introAvatar{width:150px;height:150px}
+    #price{font-size:36px} .act{min-height:62px; font-size:20px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= ИНТРО ================= -->
+  <section id="scr-intro">
+    <div class="top" style="width:100%">
+      <span style="font-size:12px;font-weight:800;color:var(--muted)">БАЗАР №1</span>
+      <button class="iconbtn" id="muteBtn1" title="звук">🔊</button>
+    </div>
+    <div class="avatar" id="introAvatar">
+      <div class="ring"></div>
+      <div class="circle"><img src="friend.png" alt="Ильгиз"></div>
+      <div class="hat"></div>
+    </div>
+    <h1 class="title">ТОРГ УМЕСТЕН</h1>
+    <div class="subtitle">базарный симулятор Ильгиза · 5 продавцов, 0 пощады</div>
+    <div class="rules">
+      Жми <b>ДОРОГО!</b> и сбивай цену. Продавец терпит, но у каждого — свой предел.<br>
+      Как только он начнёт <b>дёргаться</b> 💧 — это последний момент: жми <span class="g">БЕРУ!</span><br>
+      Или дожимай ещё… если готов, что он развернётся и уйдёт: <b>«Юк!»</b> — и товар твой мимо.<br>
+      ⏳ 25 секунд на каждый товар · 5 товаров за партию
+    </div>
+    <button class="bigbtn" id="startBtn">НА БАЗАР! 🐴</button>
+    <div class="best" id="bestLine" hidden></div>
+  </section>
+
+  <!-- ================= ТОРГ ================= -->
+  <section id="scr-game" hidden>
+    <div class="top">
+      <div class="progress" id="progress"></div>
+      <button class="iconbtn" id="muteBtn2" title="звук">🔊</button>
+    </div>
+    <div class="timerwrap"><div id="timerbar"></div></div>
+
+    <div class="shop" id="shop">
+      <div class="itemrow">
+        <div class="itemicon" id="itemIcon">🐴</div>
+        <div>
+          <div class="itemname" id="itemName"></div>
+          <div class="itemsub" id="itemSub"></div>
+        </div>
+      </div>
+      <div class="sellerrow">
+        <div class="seller" id="sellerBox" style="position:relative">
+          <div class="sface" id="sellerFace">🧔</div>
+          <div class="sweat">💧</div>
+        </div>
+        <div class="bubble">
+          <div class="sname" id="sellerName"></div>
+          <div id="sellerLine"></div>
+        </div>
+      </div>
+      <div class="patience" id="patience"></div>
+      <span id="stamp">ЮК!</span>
+    </div>
+
+    <div class="pricebox">
+      <div id="price">150 000 ₽</div>
+      <div id="wasprice"></div>
+    </div>
+
+    <div class="playerrow">
+      <div class="avatar" id="playerAvatar">
+        <div class="ring"></div>
+        <div class="circle"><img src="friend.png" alt="Ильгиз"></div>
+        <div class="hat"></div>
+      </div>
+      <div style="text-align:left">
+        <div class="playername">Ильгиз</div>
+        <div class="playerstatus" id="playerStatus">главный по торгу</div>
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="act" id="btnHaggle">ДОРОГО!<small>сбить цену</small></button>
+      <button class="act" id="btnDeal">БЕРУ!<small id="dealPrice">150 000 ₽</small></button>
+    </div>
+  </section>
+
+  <!-- ================= ИТОГИ ================= -->
+  <section id="scr-end" hidden>
+    <div class="rank" id="rankTitle"></div>
+    <div class="avatar" id="endAvatar">
+      <div class="ring"></div>
+      <div class="circle"><img src="friend.png" alt="Ильгиз"></div>
+      <div class="hat"></div>
+      <div class="medal" id="medal">🏅</div>
+    </div>
+    <div class="rankline" id="rankLine"></div>
+    <div class="receipt">
+      <h3>ЧЕК БАЗАРА «ALGA-MARKET»</h3>
+      <div id="receiptRows"></div>
+      <div class="totals"><span>Заплатил:</span><span id="totalPaid"></span></div>
+      <div class="totals" style="border-top:none;padding-top:0;margin-top:0"><span>По прейскуранту:</span><span id="totalList"></span></div>
+    </div>
+    <div class="savings" id="savingsBox"></div>
+    <div class="record" id="recordLine"></div>
+    <div class="endbtns">
+      <button class="bigbtn secondary" id="againBtn">ЕЩЁ РАЗ 🔄</button>
+      <button class="bigbtn" id="shareBtn">ПОХВАСТАТЬСЯ 📣</button>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ============ Telegram (не обязателен — в браузере тоже работает) ============
+   Скрипт Telegram грузим только на https (хостинг Mini App), чтобы не зависеть
+   от сети при локальном запуске. */
+function TG(){ return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null; }
+if (location.protocol === 'https:'){
+  const s = document.createElement('script');
+  s.src = 'https://telegram.org/js/telegram-web-app.js';
+  s.async = true;
+  s.onload = function(){ try { const t = TG(); if (t) { t.ready(); t.expand(); } } catch(e) {} };
+  document.head.appendChild(s);
+}
+function haptic(pattern){
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch(e) {}
+  try { const t = TG(); if (t && t.HapticFeedback) t.HapticFeedback.impactOccurred('medium'); } catch(e) {}
+}
+
+/* ============ Звук (WebAudio, без файлов) ============ */
+let audioCtx = null, muted = false;
+try { muted = localStorage.getItem('torg_muted') === '1'; } catch(e) {}
+function ac(){ if (!audioCtx) { try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} } return audioCtx; }
+function tone(freq, dur, type, vol, when){
+  const c = ac(); if (!c || muted) return;
+  try {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'square'; o.frequency.value = freq;
+    const t = c.currentTime + (when || 0);
+    g.gain.setValueAtTime(vol || .08, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + .02);
+  } catch(e) {}
+}
+const sHaggle = () => tone(120 + Math.random()*40, .09, 'square', .09);
+const sTick   = () => tone(880, .04, 'sine', .05);
+const sDeal   = () => { tone(660,.09,'square',.09); tone(880,.1,'square',.09,.09); tone(1320,.16,'triangle',.1,.18); };
+const sStorm  = () => { tone(220,.22,'sawtooth',.09); tone(150,.3,'sawtooth',.09,.14); };
+function updMuteBtns(){
+  const t = muted ? '🔇' : '🔊';
+  document.getElementById('muteBtn1').textContent = t;
+  document.getElementById('muteBtn2').textContent = t;
+}
+['muteBtn1','muteBtn2'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+  muted = !muted;
+  try { localStorage.setItem('torg_muted', muted ? '1' : '0'); } catch(e) {}
+  updMuteBtns();
+}));
+
+/* ============ ТОВАРЫ И ПРОДАВЦЫ ============ */
+const ITEMS = [
+  {
+    icon:'🐴', name:'Конь ахалтекинский', sub:'«стан безупречный, паспорт имеется»',
+    seller:{ name:'Ринат-джигит', face:'🧔' },
+    start:150000, floor:95000, patience:6, rMin:.10, rMax:.26,
+    pitch:'Джыгыт, смотри! Конь породистый, быстрее ветра!',
+    taunts:[
+      'Дорого?? Да это же АРАБСКИЙ ДОН!',
+      'Ты коня видишь или базарный шум?',
+      'Ну посмотри на этот стан! Ну!',
+      'За такие слова и скидки не будет!'
+    ],
+    twitch:'Э-э… ладно, ладно, давай по-хорошему…',
+    gamble:['АЙ! Да чей ты! Ладно! ПОСЛЕДНЯЯ цена!','Скажи акча и забирай, я так не могу!'],
+    deal:'Идет! Алга, джыгыт, только коня кормить сам будешь!',
+    storm:'Юк! Ищи коня в другом месте!'
+  },
+  {
+    icon:'🖱️', name:'Logitech MX 310', sub:'винтаж 2003 года · «снят с производства»',
+    seller:{ name:'Айрат-дилер', face:'🤓' },
+    start:25000, floor:8000, patience:4, rMin:.16, rMax:.34,
+    pitch:'Винтаж! Эта мышка ещё Counter-Strike 1.6 выигрывала!',
+    taunts:[
+      'MX 310 — ЛЕГЕНДА, ты чего?!',
+      'Коллекционеры за такую душу дерутся!',
+      'Не трога-ай её руками!',
+      'Да за неё в Адене половину ЦК отдавали!'
+    ],
+    twitch:'Нервничаю я, ладно?… ещё раз дави — уйду.',
+    gamble:['Ладно!! Ладно!! БЕРИ И УХОДИ!','Всё, всё! Цена для своих!'],
+    deal:'Операция прошла успешно. Раритет твой.',
+    storm:'Всё, юк! Ухожу к коллекционерам, они ценят!'
+  },
+  {
+    icon:'🧪', name:'Blessed Spiritshots B-grade', sub:'стак 100 шт · «варил лично, в КВД проверено»',
+    seller:{ name:'Гном из Адена', face:'🧙' },
+    start:8000, floor:4200, patience:5, rMin:.03, rMax:.52,
+    pitch:'Барахолка Адена! Blessed! Только сегодня!',
+    taunts:[
+      'Вчера чел за такой стак ДУШУ продал!',
+      'Это не зелья, это успех в ампулах!',
+      'B-grade? Blessed! почуствуй разницу!',
+      'Ой всё, продаю другому, видишь? вон он!'
+    ],
+    twitch:'Шепчу, как гному: бери сейчас…',
+    gamble:['КРЕСТИС!!! КРЕСТИС! Бери что даёшь!','Ай да ладно, отдаю почти даром!!'],
+    deal:'Аугментация! Удачи в олимпиаде!',
+    storm:'Юк! Телепортируюсь…'
+  },
+  {
+    icon:'🍲', name:'Казан чугунный, 22 литра', sub:'«внуки на нём до старости кормить будут»',
+    seller:{ name:'Гатаулла', face:'👨\u200D🍳' },
+    start:4500, floor:2600, patience:5, rMin:.12, rMax:.24,
+    pitch:'Чугун же! Настоящий! Пилав в нём — золото!',
+    taunts:[
+      'Дорого?! Этот казан переживает и тебя, и меня!',
+      'Чугун! Не Китай!',
+      'У меня дед с ним с фронт пришёл!',
+      'Ты его в руках держал? А держал?'
+    ],
+    twitch:'Ты чего меня продавливаешь, а?…',
+    gamble:['Ох! Ладно! Целовать будешь потом!','Бери-бери! Хватит, слышишь, хватит!'],
+    deal:'Рәхмәт! Пилав зальёшь — думай обо мне.',
+    storm:'Юк! Держи свои акча при себе!'
+  },
+  {
+    icon:'🧢', name:'Тюбетейка ручной работы', sub:'вышивка, один такой размер — как раз на тебя',
+    seller:{ name:'Флюра апай', face:'👵' },
+    start:1200, floor:950, patience:7, rMin:.14, rMax:.3,
+    pitch:'Внучок, да тебе идёт! Примерь, примерь!',
+    taunts:[
+      'Внучок, это же ручная работа…',
+      'Ой, да тебе так красивее!',
+      'Мне бы внука такого заботливого…',
+      'Я её сама шила, ножки болели!'
+    ],
+    twitch:'Ай-ай, ну что ты как базарный, внучок…',
+    gamble:['Ладно, ладно! Бери, только чашку чая выпей!','Так, всё, последняя цена, и обнимемся!'],
+    deal:'Рәхмәт, солнышко! Носи и не теряй!',
+    storm:'Юк! Пилав у меня дома остывает, я пошла.'
+  }
+];
+const ROUND_TIME = 25; // секунд на товар
+const nf = new Intl.NumberFormat('ru-RU');
+const money = v => nf.format(Math.round(v)) + ' ₽';
+
+/* ============ Состояние ============ */
+const $ = id => document.getElementById(id);
+let order = [], idx = 0, price = 0, floor = 0, patienceLeft = 0, danger = 0;
+let twitching = false, phase = 'idle', timerId = null, timeLeft = 0;
+let results = [], totalSavings = 0;
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ============ Экраны ============ */
+function show(id){ ['scr-intro','scr-game','scr-end'].forEach(s => $(s).hidden = (s !== id)); }
+
+/* ============ Интро ============ */
+function renderBest(){
+  let best = null;
+  try { const raw = localStorage.getItem('torg_best'); if (raw) best = JSON.parse(raw); } catch(e) {}
+  const el = $('bestLine');
+  if (best) { el.hidden = false; el.textContent = 'Рекорд устройства: ' + money(best.saved) + ' — «' + best.rank + '»'; }
+  else el.hidden = true;
+}
+$('startBtn').addEventListener('click', startGame);
+
+function startGame(){
+  order = shuffle(ITEMS);
+  results = []; totalSavings = 0; idx = 0;
+  show('scr-game');
+  showRound();
+}
+
+/* ============ Раунд ============ */
+function showRound(){
+  const it = order[idx];
+  price = it.start; floor = it.floor;
+  patienceLeft = it.patience; danger = 0; twitching = false; phase = 'idle';
+  $('itemIcon').textContent = it.icon;
+  $('itemName').textContent = it.name;
+  $('itemSub').textContent = it.sub;
+  $('sellerName').textContent = it.seller.name;
+  $('sellerFace').textContent = it.seller.face;
+  $('sellerLine').textContent = it.pitch;
+  $('sellerBox').classList.remove('twitching');
+  $('price').textContent = money(price);
+  $('price').classList.remove('flash');
+  $('wasprice').textContent = '';
+  $('dealPrice').textContent = money(price);
+  $('playerStatus').textContent = 'главный по торгу';
+  $('playerAvatar').classList.remove('jump','sad');
+  renderPatience();
+  renderProgress();
+  startTimer();
+  updButtons();
+}
+
+function renderPatience(){
+  const it = order[idx];
+  const box = $('patience'); box.innerHTML = '';
+  for (let i = 0; i < it.patience; i++){
+    const s = document.createElement('span');
+    s.className = 'pt' + (i < patienceLeft ? '' : ' off') + (twitching && i === 0 && patienceLeft === 1 ? ' warn' : '');
+    box.appendChild(s);
+  }
+  const l = document.createElement('span');
+  l.className = 'plabel';
+  l.textContent = 'терпение';
+  box.appendChild(l);
+}
+
+function renderProgress(){
+  const box = $('progress'); box.innerHTML = '';
+  order.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    if (i < idx) d.textContent = results[i] && results[i].ok ? '✓' : '✗';
+    else if (i === idx) d.className += ' cur';
+    box.appendChild(d);
+  });
+}
+
+function setLine(txt){ $('sellerLine').textContent = txt; }
+
+/* ============ Таймер ============ */
+function startTimer(){
+  stopTimer();
+  timeLeft = ROUND_TIME;
+  updTimer();
+  timerId = setInterval(() => {
+    timeLeft -= .1;
+    if (Math.abs(timeLeft - Math.round(timeLeft)) < .001 && timeLeft > 0 && timeLeft <= 5) sTick();
+    updTimer();
+    if (timeLeft <= 0) timeUp();
+  }, 100);
+}
+function stopTimer(){ if (timerId) { clearInterval(timerId); timerId = null; } }
+function updTimer(){
+  const b = $('timerbar');
+  const pct = Math.max(0, timeLeft / ROUND_TIME * 100);
+  b.style.width = pct + '%';
+  b.classList.toggle('low', timeLeft <= 6);
+}
+function timeUp(){
+  stopTimer();
+  storm('Продавец устал ждать: «У меня другие покупатели есть!»');
+}
+
+/* ============ Кнопки ============ */
+function updButtons(){
+  $('btnHaggle').classList.toggle('dis', phase !== 'idle');
+  $('btnDeal').classList.toggle('dis', phase !== 'idle');
+  $('dealPrice').textContent = money(price);
+}
+$('btnHaggle').addEventListener('click', onHaggle);
+$('btnDeal').addEventListener('click', onDeal);
+
+function onHaggle(){
+  if (phase !== 'idle') return;
+  const it = order[idx];
+  haptic(15); sHaggle();
+  phase = 'haggle';
+  if (patienceLeft > 0){
+    patienceLeft--;
+    const gap = price - floor;
+    const r = it.rMin + Math.random() * (it.rMax - it.rMin);
+    price = Math.max(floor, price - gap * r);
+    if (patienceLeft === 1){
+      twitching = true;
+      $('sellerBox').classList.add('twitching');
+      setLine(it.twitch);
+    } else if (patienceLeft === 0){
+      setLine(pick(it.twitch) === it.twitch ? 'Так! Ещё раз дави — и разойдемся!' : 'Так! Ещё раз дави — и разойдемся!');
+    } else {
+      setLine(pick(it.taunts));
+    }
+  } else {
+    // торговля на нерве: продавец уже дёргается
+    danger++;
+    const chance = 0.38 + 0.37 * (danger - 1);
+    if (Math.random() < chance){
+      storm(pick([it.storm, it.storm, 'Всё!! ЮК! Хватит!']));
+      return;
+    }
+    const gap = price - floor;
+    price = Math.max(floor, price - gap * (0.5 + Math.random() * 0.35));
+    setLine(pick(it.gamble));
+    haptic([20,40,20]);
+  }
+  const p = $('price');
+  p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
+  p.textContent = money(price);
+  $('wasprice').textContent = 'было ' + money(it.start);
+  $('dealPrice').textContent = money(price);
+  renderPatience();
+  phase = 'idle';
+  updButtons();
+}
+
+function onDeal(){
+  if (phase !== 'idle') return;
+  const it = order[idx];
+  stopTimer();
+  phase = 'anim';
+  updButtons();
+  haptic([30,40,30]); sDeal();
+  const saved = Math.round(it.start - price);
+  totalSavings += saved;
+  results[idx] = { ok:true, name:it.name, icon:it.icon, start:it.start, paid:Math.round(price), saved:saved };
+  setLine(it.deal);
+  $('playerStatus').textContent = 'красавчик, взял за ' + money(price);
+  const av = $('playerAvatar'); av.classList.remove('jump'); void av.offsetWidth; av.classList.add('jump');
+  stamp('СДЕЛКА!', true);
+  renderProgress();
+  setTimeout(nextRound, 1500);
+}
+
+function storm(line){
+  const it = order[idx];
+  stopTimer();
+  phase = 'anim';
+  updButtons();
+  haptic([60,50,60]); sStorm();
+  results[idx] = { ok:false, name:it.name, icon:it.icon, start:it.start };
+  setLine(line);
+  $('playerStatus').textContent = 'нуллинг… торговец ушёл';
+  $('playerAvatar').classList.remove('sad'); void $('playerAvatar').offsetWidth; $('playerAvatar').classList.add('sad');
+  stamp('ЮК!', false);
+  $('shop').classList.remove('shake'); void $('shop').offsetWidth; $('shop').classList.add('shake');
+  renderProgress();
+  setTimeout(nextRound, 1800);
+}
+
+function stamp(text, ok){
+  const s = $('stamp');
+  s.textContent = text;
+  s.classList.toggle('ok', !!ok);
+  s.classList.remove('show'); void s.offsetWidth; s.classList.add('show');
+  setTimeout(() => s.classList.remove('show'), 1200);
+}
+
+function nextRound(){
+  idx++;
+  if (idx >= order.length) endGame();
+  else showRound();
+}
+
+/* ============ Итоги ============ */
+const RANKS = [
+  { min:55000, title:'Заслуженный жадина РТ 🏆', line:'Продавцы района объявили тебе бойкот. Тюбетейка приросла к голове.', medal:'🏆' },
+  { min:40000, title:'Мастер торга 💪', line:'Тебя слышно с трёх рядов. Продавцы успевают отгружать, пока ты дышишь.', medal:'🥇' },
+  { min:28000, title:'Базарный лис 🦊', line:'Хитрость в глазах, акча в кармане. Дедки уважительно крякают.', medal:'🥈' },
+  { min:15000, title:'Ученик базара 🙂', line:'Основы схватил, но дёрганого продавца пока боишься.', medal:'🥉' },
+  { min:0,     title:'Подозрительно щедрый 🤨', line:'Ты точно татарин? Проверка имени начнётся после третьего похода на базар.', medal:'🤨' }
+];
+function endGame(){
+  stopTimer();
+  const listSum = order.reduce((s, it) => s + it.start, 0);
+  const paidSum = results.reduce((s, r) => s + (r && r.ok ? r.paid : 0), 0);
+  const lost = results.filter(r => r && !r.ok).length;
+  const rank = RANKS.find(r => totalSavings >= r.min);
+  $('rankTitle').textContent = rank.title;
+  $('rankLine').textContent = rank.line + (lost >= 3 ? ' Юк-мастер: от тебя продавцы разбегаются сами (' + lost + ' шт).' : '');
+  $('medal').textContent = rank.medal;
+  const rows = $('receiptRows'); rows.innerHTML = '';
+  results.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'rrow';
+    if (r.ok){
+      const rp = r.saved > 0 ? '−' + money(r.saved) + '<span class="d" style="color:var(--green-dark)">сэкономлено</span>'
+                             : '0 ₽<span class="d" style="color:var(--muted)">без скидки</span>';
+      d.innerHTML = '<div class="ri">' + r.icon + '</div><div class="rn">' + r.name +
+        '<small>' + money(r.start) + ' → ' + money(r.paid) + '</small></div>' +
+        '<div class="rp">' + rp + '</div>';
+    } else {
+      d.innerHTML = '<div class="ri">' + r.icon + '</div><div class="rn">' + r.name +
+        '<small>' + money(r.start) + '</small></div>' +
+        '<div class="rp"><span class="lost">ЮК! ушёл к другому</span></div>';
+    }
+    rows.appendChild(d);
+  });
+  $('totalPaid').textContent = money(paidSum);
+  $('totalList').textContent = money(listSum);
+  $('savingsBox').textContent = 'Сэкономил: ' + money(totalSavings);
+
+  let best = null;
+  try { const raw = localStorage.getItem('torg_best'); if (raw) best = JSON.parse(raw); } catch(e) {}
+  const recEl = $('recordLine');
+  if (!best || totalSavings > best.saved){
+    try { localStorage.setItem('torg_best', JSON.stringify({ saved:totalSavings, rank:rank.title })); } catch(e) {}
+    recEl.textContent = totalSavings > 0 ? '🎉 НОВЫЙ РЕКОРД устройства!' : 'Первый заход — рекорд с чего-то надо начинать 😏';
+  } else {
+    recEl.textContent = 'Рекорд устройства: ' + money(best.saved) + ' — пока твой, догоняй.';
+  }
+  renderBest();
+  show('scr-end');
+}
+
+/* ============ Похвастаться ============ */
+$('shareBtn').addEventListener('click', () => {
+  const lost = results.filter(r => r && !r.ok).length;
+  const rank = $('rankTitle').textContent;
+  const text = '🛒 ТОРГ УМЕСТЕН — итоги Ильгиза:\nсэкономил ' + money(totalSavings) +
+    ' на базаре, звание «' + rank + '»' + (lost ? ', потеряно товаров: ' + lost : '') +
+    '. Побьёшь? 😏';
+  const hosted = location.protocol === 'https:';
+  const url = hosted ? (location.href.split('?')[0]) : 'https://telegram.org';
+  const shareLink = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text);
+  try {
+    const t = TG();
+    if (t && t.openTelegramLink) t.openTelegramLink(shareLink);
+    else if (navigator.share) navigator.share({ text:text, url: hosted ? url : undefined }).catch(() => {});
+    else location.href = shareLink;
+  } catch(e) { showToast('Не вышло — скинь скриншот чека!'); }
+});
+$('againBtn').addEventListener('click', startGame);
+
+let toastId = null;
+function showToast(msg){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastId);
+  toastId = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ============ Старт ============ */
+updMuteBtns();
+renderBest();
+show('scr-intro');
+</script>
+</body>
+</html>
